@@ -1,0 +1,1090 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  Search, Calendar, MapPin, Users, ChevronLeft, 
+  MessageCircle, PlusCircle, CheckCircle, Info,
+  Camera, Coffee, Palette, Compass, Send, Filter, Tag,
+  User, Image as ImageIcon, Heart, LogOut, Edit
+} from 'lucide-react';
+
+// --- モックデータ ---
+
+const CATEGORIES = [
+  { id: 'walking', name: '街歩き', icon: Compass, color: 'bg-blue-100 text-blue-700' },
+  { id: 'museum', name: '美術館巡り', icon: Palette, color: 'bg-purple-100 text-purple-700' },
+  { id: 'food', name: '食べ歩き', icon: Coffee, color: 'bg-orange-100 text-orange-700' },
+  { id: 'history', name: '歴史散策', icon: Camera, color: 'bg-emerald-100 text-emerald-700' },
+];
+
+const CATEGORY_DEFAULT_IMAGES = {
+  walking: 'https://images.unsplash.com/photo-1519999482648-25049ddd37b1?auto=format&fit=crop&q=80&w=800&h=500', // 街並み
+  museum: 'https://images.unsplash.com/photo-1531259683007-016a7b628fc3?auto=format&fit=crop&q=80&w=800&h=500', // 美術館
+  food: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&q=80&w=800&h=500', // 食事
+  history: 'https://images.unsplash.com/photo-1542931287-023b922fa89b?auto=format&fit=crop&q=80&w=800&h=500', // お寺・歴史
+};
+
+const AREAS = ['東京', '神奈川', '千葉', '埼玉', 'その他'];
+
+const AVAILABLE_TAGS = [
+  '初めての方歓迎', 'お一人様歓迎', 'ゆったりペース', '美しい自然風景',
+  '美味しい食事付き', '写真撮影おすすめ', '雨天決行', '現地集合・解散'
+];
+
+const MOCK_USERS = [
+  { id: 'u1', name: 'サトウ', email: 'sato@example.com', password: 'password', bio: '鎌倉の歴史が好きです。休日はよく神社仏閣巡りをしています。', avatarUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=150&h=150', following: [], followers: ['u2'] },
+  { id: 'u2', name: 'ミホ', email: 'miho@example.com', password: 'password', bio: '美術館巡りが趣味です。特に印象派の絵画が好きです。', avatarUrl: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=150&h=150', following: ['u1'], followers: [] },
+  { id: 'u3', name: 'タカハシ', email: 'taka@example.com', password: 'password', bio: '美味しいものを食べるのが大好きです！下町によく出没します。', avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150&h=150', following: [], followers: [] },
+];
+
+const INITIAL_EVENTS = [
+  {
+    id: 'e1', title: '鎌倉・古都の歴史散策と秋の味覚ランチ', categoryId: 'history', area: '神奈川',
+    date: '2026-11-15', time: '10:00 - 15:00', location: '神奈川県 鎌倉市', meetingPlace: 'JR鎌倉駅 東口改札前',
+    fee: '3,000円（ランチ代込み）', capacity: 8, participants: 5, organizerId: 'u1',
+    description: '鎌倉の主要な歴史スポットをゆっくりとしたペースで歩いて巡ります。お昼は地元の食材を使った和食ランチを予定しています。歩きやすい靴でお越しください。',
+    schedule: '10:00 鎌倉駅集合\n10:30 鶴岡八幡宮\n12:30 和食ランチ\n14:00 小町通り散策\n15:00 現地解散',
+    belongings: '歩きやすい靴、飲み物、雨具', notes: '少雨決行ですが、荒天の場合は前日に中止のご連絡をします。',
+    tags: ['初めての方歓迎', 'ゆったりペース', '美味しい食事付き'],
+    imageUrl: 'https://images.unsplash.com/photo-1542931287-023b922fa89b?auto=format&fit=crop&q=80&w=800&h=500',
+  },
+  {
+    id: 'e2', title: '上野の森美術館で印象派展を鑑賞する会', categoryId: 'museum', area: '東京',
+    date: '2026-11-20', time: '13:00 - 16:00', location: '東京都 台東区', meetingPlace: '上野の森美術館 入口前',
+    fee: '2,500円（チケット代実費）', capacity: 6, participants: 6, organizerId: 'u2',
+    description: '開催中の印象派展を一緒に鑑賞しませんか？鑑賞後は近くのカフェで感想を語り合いましょう。美術の知識は必要ありません、純粋に楽しむ会です。',
+    schedule: '13:00 美術館入口集合\n13:10 鑑賞開始\n15:00 カフェで休憩・歓談\n16:00 解散',
+    belongings: '特になし', notes: 'チケットは各自で事前購入をお願いします。',
+    tags: ['お一人様歓迎', '雨天決行', '現地集合・解散'],
+    imageUrl: 'https://images.unsplash.com/photo-1518998053901-53149022716c?auto=format&fit=crop&q=80&w=800&h=500',
+  },
+  {
+    id: 'e3', title: '浅草・下町情緒あふれる食べ歩き', categoryId: 'food', area: '東京',
+    date: '2026-11-28', time: '11:00 - 14:00', location: '東京都 台東区', meetingPlace: '雷門前',
+    fee: '各自実費（2,000円程度）', capacity: 10, participants: 2, organizerId: 'u3',
+    description: '浅草の仲見世通り周辺で、昔ながらのおやつやグルメを少しずつ楽しみましょう。人形焼やメンチカツなど、おすすめのお店をご案内します。',
+    schedule: '11:00 雷門集合\n11:15 食べ歩き開始\n13:30 浅草寺参拝\n14:00 解散',
+    belongings: 'ウェットティッシュがあると便利です', notes: '食べ歩きのマナーを守って楽しみましょう。',
+    tags: ['初めての方歓迎', '写真撮影おすすめ'],
+    imageUrl: 'https://images.unsplash.com/photo-1545569341-9eb8b46d7c1d?auto=format&fit=crop&q=80&w=800&h=500',
+  }
+];
+
+const MOCK_MESSAGES = [
+  { id: 1, sender: 'organizer', name: '主催者', text: '皆様、ご参加ありがとうございます！当日はよろしくお願いします。', time: '11/01 10:00' },
+  { id: 2, sender: 'participant', name: 'ヨシダ', text: '初参加です。お手柔らかにお願いします。', time: '11/02 14:30' },
+];
+
+
+// --- UI コンポーネント ---
+
+const Button = ({ children, onClick, variant = 'primary', className = '', type = 'button', disabled = false }) => {
+  const baseStyle = "font-bold rounded-lg transition-colors duration-200 flex items-center justify-center text-lg py-3 px-6";
+  const variants = {
+    primary: "bg-[#E67E22] text-white hover:bg-[#d67118] disabled:bg-gray-400", 
+    secondary: "bg-[#4A5D4E] text-white hover:bg-[#3d4d40] disabled:bg-gray-400", 
+    outline: "border-2 border-[#4A5D4E] text-[#4A5D4E] hover:bg-slate-50 hover:text-[#3d4d40]",
+    ghost: "bg-transparent text-gray-600 hover:bg-gray-100",
+  };
+
+  return (
+    <button type={type} onClick={onClick} disabled={disabled}
+      className={`${baseStyle} ${variants[variant]} ${className} ${disabled ? 'cursor-not-allowed opacity-70' : ''}`}
+    >
+      {children}
+    </button>
+  );
+};
+
+const Card = ({ children, className = '', onClick }) => (
+  <div onClick={onClick}
+    className={`bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden ${onClick ? 'cursor-pointer hover:shadow-md transition-shadow' : ''} ${className}`}
+  >
+    {children}
+  </div>
+);
+
+const TagBadge = ({ children }) => (
+  <span className="inline-flex items-center bg-orange-50 text-orange-700 border border-orange-200 px-3 py-1 rounded-full text-sm font-bold mr-2 mb-2">
+    <Tag className="w-3 h-3 mr-1" />{children}
+  </span>
+);
+
+// --- ページコンポーネント ---
+
+const AuthPage = ({ onLogin, onRegister, navigate }) => {
+  const [isLogin, setIsLogin] = useState(true);
+  const [formData, setFormData] = useState({ email: '', password: '', name: '', survey: '' });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (isLogin) {
+      onLogin(formData.email, formData.password);
+    } else {
+      onRegister(formData);
+    }
+  };
+
+  const inputClass = "w-full p-4 border border-gray-300 rounded-lg text-lg focus:ring-2 focus:ring-[#E67E22] outline-none mb-4";
+
+  return (
+    <div className="min-h-[calc(100vh-64px)] flex items-center justify-center p-4 bg-[#FCFBF9]">
+      <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-200 w-full max-w-md">
+        <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center border-b-2 border-[#4A5D4E] pb-3">
+          {isLogin ? 'ログイン' : '新規会員登録'}
+        </h2>
+        
+        <form onSubmit={handleSubmit}>
+          {!isLogin && (
+            <>
+              <label className="block font-bold text-gray-700 mb-2">ユーザー名</label>
+              <input required type="text" className={inputClass} placeholder="例：ヤマダ"
+                value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+            </>
+          )}
+          
+          <label className="block font-bold text-gray-700 mb-2">メールアドレス</label>
+          <input required type="email" className={inputClass} placeholder="mail@example.com"
+            value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+            
+          <label className="block font-bold text-gray-700 mb-2">パスワード</label>
+          <input required type="password" className={inputClass} placeholder="英数字8文字以上"
+            value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
+
+          {!isLogin && (
+            <>
+              <label className="block font-bold text-gray-700 mb-2 mt-4">アンケート</label>
+              <p className="text-sm text-gray-500 mb-2">当サイトをどこでお知りになりましたか？</p>
+              <select required className={`${inputClass} bg-white`}
+                value={formData.survey} onChange={e => setFormData({...formData, survey: e.target.value})}>
+                <option value="">選択してください</option>
+                <option value="search">検索エンジン（Google, Yahooなど）</option>
+                <option value="friend">友人・知人の紹介</option>
+                <option value="sns">SNS（Facebook, Twitterなど）</option>
+                <option value="other">その他</option>
+              </select>
+            </>
+          )}
+
+          <Button type="submit" className="w-full mt-4">
+            {isLogin ? 'ログインする' : '登録してはじめる'}
+          </Button>
+        </form>
+
+        <div className="mt-6 text-center">
+          <button onClick={() => setIsLogin(!isLogin)} className="text-[#4A5D4E] font-bold hover:underline">
+            {isLogin ? '新規会員登録はこちら' : '既にアカウントをお持ちの方はこちら（ログイン）'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+
+const TopPage = ({ navigate, events, currentUser, users }) => {
+  const [searchParams, setSearchParams] = useState({ area: '', date: '', categoryId: '', tags: [] });
+
+  const toggleSearchTag = (tag) => {
+    setSearchParams(prev => {
+      const newTags = prev.tags.includes(tag) ? prev.tags.filter(t => t !== tag) : [...prev.tags, tag];
+      return { ...prev, tags: newTags };
+    });
+  };
+
+  const handleResetSearch = () => setSearchParams({ area: '', date: '', categoryId: '', tags: [] });
+
+  // 1. 検索フィルタリング
+  const filteredEvents = events.filter(event => {
+    if (searchParams.area && event.area !== searchParams.area) return false;
+    if (searchParams.categoryId && event.categoryId !== searchParams.categoryId) return false;
+    if (searchParams.date && event.date < searchParams.date) return false;
+    if (searchParams.tags.length > 0) {
+      const hasTag = searchParams.tags.some(tag => event.tags.includes(tag));
+      if (!hasTag) return false;
+    }
+    return true;
+  });
+
+  // 2. フォロー中優先ソート
+  const sortedEvents = [...filteredEvents].sort((a, b) => {
+    const isAFollowed = currentUser?.following.includes(a.organizerId) ? 1 : 0;
+    const isBFollowed = currentUser?.following.includes(b.organizerId) ? 1 : 0;
+    
+    // フォロー中のイベントを優先（1が優先なので b - a）
+    if (isAFollowed !== isBFollowed) {
+      return isBFollowed - isAFollowed; 
+    }
+    // それ以外は日付順（近い順）
+    return new Date(a.date) - new Date(b.date);
+  });
+
+  return (
+    <div className="pb-16">
+      {/* ヒーローエリア */}
+      <section className="bg-[#4A5D4E] text-white py-12 px-6 mb-8 text-center relative overflow-hidden">
+        <div className="relative z-10 max-w-2xl mx-auto">
+          <h2 className="text-3xl md:text-4xl font-bold mb-4 leading-tight">
+            共通の趣味で、<br className="md:hidden" />新しいつながりを。
+          </h2>
+          <p className="text-lg md:text-xl opacity-90 mb-8">
+            50代からの、心おだやかな趣味コミュニティ
+          </p>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+             <Button variant="primary" onClick={() => document.getElementById('search-panel').scrollIntoView({ behavior: 'smooth' })}>
+                <Search className="w-5 h-5 mr-2" /> イベントを探す
+             </Button>
+             <Button variant="outline" className="bg-white/10 text-white border-white hover:bg-white hover:text-[#4A5D4E]" onClick={() => navigate('create')}>
+                <PlusCircle className="w-5 h-5 mr-2" /> 新規イベントを作る
+             </Button>
+          </div>
+        </div>
+      </section>
+
+      <div className="max-w-4xl mx-auto px-4">
+        {/* 複合検索パネル */}
+        <section id="search-panel" className="mb-10 bg-[#f9f8f6] rounded-2xl p-6 md:p-8 border border-gray-200 shadow-sm">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-2xl font-bold text-gray-800 flex items-center">
+              <Filter className="w-6 h-6 mr-2 text-[#4A5D4E]" /> 条件を絞り込む
+            </h3>
+            <button onClick={handleResetSearch} className="text-sm font-bold text-gray-500 hover:text-gray-800 underline">
+              条件をクリア
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <div>
+              <label className="block font-bold text-gray-700 mb-2">エリア</label>
+              <select className="w-full p-3 border border-gray-300 rounded-lg text-lg focus:ring-2 focus:ring-[#E67E22] outline-none bg-white"
+                value={searchParams.area} onChange={e => setSearchParams({...searchParams, area: e.target.value})}>
+                <option value="">すべてのエリア</option>
+                {AREAS.map(area => <option key={area} value={area}>{area}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold text-gray-700 mb-2">カテゴリ</label>
+              <select className="w-full p-3 border border-gray-300 rounded-lg text-lg focus:ring-2 focus:ring-[#E67E22] outline-none bg-white"
+                value={searchParams.categoryId} onChange={e => setSearchParams({...searchParams, categoryId: e.target.value})}>
+                <option value="">すべてのカテゴリ</option>
+                {CATEGORIES.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold text-gray-700 mb-2">日程（これ以降）</label>
+              <input type="date" className="w-full p-3 border border-gray-300 rounded-lg text-lg focus:ring-2 focus:ring-[#E67E22] outline-none bg-white text-gray-700"
+                value={searchParams.date} onChange={e => setSearchParams({...searchParams, date: e.target.value})} />
+            </div>
+          </div>
+          <div>
+            <label className="block font-bold text-gray-700 mb-3">こだわり条件（タグ）</label>
+            <div className="flex flex-wrap gap-2">
+              {AVAILABLE_TAGS.map(tag => {
+                const isSelected = searchParams.tags.includes(tag);
+                return (
+                  <button key={tag} onClick={() => toggleSearchTag(tag)}
+                    className={`px-4 py-2 rounded-full border text-sm font-bold transition-colors ${
+                      isSelected ? 'bg-[#E67E22] border-[#E67E22] text-white shadow-inner' : 'bg-white border-gray-300 text-gray-600 hover:bg-orange-50'
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* イベント一覧 */}
+        <section id="event-list">
+          <div className="flex items-center justify-between mb-6 border-b-2 border-gray-100 pb-2">
+            <h3 className="text-2xl font-bold text-gray-800 flex items-center">
+              <span className="w-2 h-6 bg-[#4A5D4E] rounded-full mr-3"></span>
+              開催予定のイベント
+            </h3>
+            <span className="font-bold text-[#E67E22] text-lg bg-orange-50 px-3 py-1 rounded-lg">
+              {sortedEvents.length} 件
+            </span>
+          </div>
+
+          {sortedEvents.length === 0 ? (
+            <div className="bg-white rounded-xl p-12 text-center border border-gray-200">
+              <Search className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+              <p className="text-xl font-bold text-gray-600">条件に一致するイベントがありません。</p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {sortedEvents.map(event => {
+                const category = CATEGORIES.find(c => c.id === event.categoryId);
+                const isFull = event.participants >= event.capacity;
+                const isFollowed = currentUser?.following.includes(event.organizerId);
+                const organizer = users.find(u => u.id === event.organizerId);
+
+                return (
+                  <Card key={event.id} onClick={() => navigate('detail', event.id)} className="flex flex-col md:flex-row relative">
+                    {/* フォロー中バッジ */}
+                    {isFollowed && (
+                      <div className="absolute top-0 right-0 bg-[#E67E22] text-white px-4 py-1 rounded-bl-xl font-bold text-sm z-10 shadow-sm flex items-center">
+                        <Heart className="w-4 h-4 mr-1 fill-current" /> フォロー中の主催者
+                      </div>
+                    )}
+                    
+                    <div className="md:w-1/3 h-48 md:h-auto relative">
+                      <img src={event.imageUrl} alt={event.title} className="w-full h-full object-cover" />
+                      <div className="absolute top-3 left-3 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-sm font-bold text-gray-800 shadow-sm">
+                        {category?.name}
+                      </div>
+                    </div>
+                    <div className="p-6 md:w-2/3 flex flex-col justify-between">
+                      <div>
+                        <h4 className="text-xl font-bold text-gray-800 mb-3 leading-tight pr-24">{event.title}</h4>
+                        
+                        <div className="mb-4">
+                          {event.tags && event.tags.map(tag => <TagBadge key={tag}>{tag}</TagBadge>)}
+                        </div>
+
+                        <div className="space-y-2 text-gray-600 mb-4">
+                          <div className="flex items-center">
+                            <Calendar className="w-5 h-5 mr-3 text-[#4A5D4E]" />
+                            <span className="text-lg">{event.date} {event.time}</span>
+                          </div>
+                          <div className="flex items-center">
+                            <MapPin className="w-5 h-5 mr-3 text-[#4A5D4E]" />
+                            <span className="text-lg">{event.location}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between border-t border-gray-100 pt-4 mt-2">
+                        <div className="flex items-center text-gray-600">
+                           <img src={organizer?.avatarUrl || 'https://via.placeholder.com/40'} alt="" className="w-8 h-8 rounded-full mr-2 object-cover" />
+                           <span className="text-sm mr-4 truncate max-w-[100px]">{organizer?.name}</span>
+                          <Users className="w-5 h-5 mr-1" />
+                          <span className="text-md">
+                            {event.participants} / {event.capacity}名
+                          </span>
+                        </div>
+                        <div>
+                          {isFull ? (
+                            <span className="bg-gray-200 text-gray-600 px-4 py-2 rounded-lg font-bold">満員</span>
+                          ) : (
+                            <span className="text-[#E67E22] font-bold flex items-center">詳細を見る <ChevronLeft className="w-5 h-5 rotate-180" /></span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};
+
+
+const EventDetail = ({ navigate, event, isApplied, users, requireAuth }) => {
+  if (!event) return null;
+  const category = CATEGORIES.find(c => c.id === event.categoryId);
+  const isFull = event.participants >= event.capacity;
+  const organizer = users.find(u => u.id === event.organizerId);
+
+  return (
+    <div className="pb-24 max-w-3xl mx-auto">
+      <div className="p-4 sticky top-0 bg-[#FCFBF9]/90 backdrop-blur z-10">
+        <button onClick={() => navigate('top')} className="flex items-center text-[#4A5D4E] font-bold text-lg hover:underline py-2">
+          <ChevronLeft className="w-6 h-6 mr-1" /> イベント一覧へ戻る
+        </button>
+      </div>
+
+      <div className="bg-white rounded-t-2xl shadow-sm overflow-hidden">
+        <img src={event.imageUrl} alt={event.title} className="w-full h-64 md:h-80 object-cover" />
+        
+        <div className="p-6 md:p-8">
+          <div className="flex flex-wrap items-center gap-2 mb-4">
+            <span className="bg-emerald-50 text-[#4A5D4E] px-4 py-1 rounded-full font-bold">
+              {category?.name}
+            </span>
+          </div>
+          
+          <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-4 leading-relaxed">
+            {event.title}
+          </h2>
+
+          <div className="mb-6 border-b border-gray-100 pb-6">
+            {event.tags && event.tags.map(tag => <TagBadge key={tag}>{tag}</TagBadge>)}
+          </div>
+
+          <div className="bg-[#f9f8f6] rounded-xl p-6 mb-8 space-y-4 text-lg">
+            <div className="flex"><Calendar className="w-6 h-6 text-[#4A5D4E] mr-4 mt-1" /><div><p className="text-gray-500 text-sm mb-1">日時</p><p className="font-bold text-gray-800">{event.date} {event.time}</p></div></div>
+            <div className="flex"><MapPin className="w-6 h-6 text-[#4A5D4E] mr-4 mt-1" /><div><p className="text-gray-500 text-sm mb-1">集合場所</p><p className="font-bold text-gray-800">{event.meetingPlace}</p></div></div>
+            <div className="flex"><span className="w-6 text-center font-bold text-[#4A5D4E] mr-4 mt-1">¥</span><div><p className="text-gray-500 text-sm mb-1">参加費</p><p className="font-bold text-gray-800">{event.fee}</p></div></div>
+            <div className="flex"><Users className="w-6 h-6 text-[#4A5D4E] mr-4 mt-1" /><div><p className="text-gray-500 text-sm mb-1">参加状況</p><p className="font-bold text-gray-800">現在 {event.participants}名参加 / 定員 {event.capacity}名</p></div></div>
+          </div>
+
+          <div className="space-y-8">
+            <section>
+              <h3 className="text-xl font-bold text-[#2C3E50] border-b-2 border-gray-100 pb-2 mb-4">イベントの内容</h3>
+              <p className="text-gray-700 leading-relaxed text-lg whitespace-pre-wrap">{event.description}</p>
+            </section>
+            
+            <section>
+              <h3 className="text-xl font-bold text-[#2C3E50] border-b-2 border-gray-100 pb-2 mb-4">当日の流れ</h3>
+              <div className="bg-white border border-gray-200 rounded-xl p-5">
+                <p className="text-gray-700 leading-relaxed text-lg whitespace-pre-wrap">{event.schedule}</p>
+              </div>
+            </section>
+
+            <section className="grid md:grid-cols-2 gap-8">
+               <div>
+                  <h3 className="text-xl font-bold text-[#2C3E50] border-b-2 border-gray-100 pb-2 mb-4">持ち物</h3>
+                  <p className="text-gray-700 text-lg">{event.belongings}</p>
+               </div>
+               <div>
+                  <h3 className="text-xl font-bold text-[#2C3E50] border-b-2 border-gray-100 pb-2 mb-4">主催者</h3>
+                  <div 
+                    onClick={() => requireAuth(() => navigate('profile', event.organizerId))}
+                    className="flex items-center p-3 hover:bg-gray-50 rounded-xl cursor-pointer transition-colors border border-transparent hover:border-gray-200"
+                  >
+                    <img src={organizer?.avatarUrl || 'https://via.placeholder.com/150'} alt="" className="w-14 h-14 rounded-full mr-4 object-cover border border-gray-200" />
+                    <div>
+                      <span className="text-lg font-bold text-gray-800 block">{organizer?.name}</span>
+                      <span className="text-sm text-[#E67E22] font-bold">プロフィールを見る</span>
+                    </div>
+                  </div>
+               </div>
+            </section>
+
+            <section className="bg-red-50 rounded-xl p-5 border border-red-100">
+               <h3 className="text-lg font-bold text-red-800 flex items-center mb-2">
+                 <Info className="w-5 h-5 mr-2" /> ご注意・お願い
+               </h3>
+               <p className="text-red-700">{event.notes}</p>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-20">
+        <div className="max-w-3xl mx-auto flex items-center justify-between">
+          <div className="hidden sm:block">
+            <p className="text-sm text-gray-500">参加費</p>
+            <p className="font-bold text-xl text-gray-800">{event.fee}</p>
+          </div>
+          <div className="w-full sm:w-auto flex-1 sm:flex-none sm:ml-6">
+            {isApplied ? (
+              <Button variant="secondary" className="w-full shadow-lg" onClick={() => requireAuth(() => navigate('chat', event.id))}>
+                <MessageCircle className="w-6 h-6 mr-2" /> 参加者チャットへ
+              </Button>
+            ) : isFull ? (
+              <Button className="w-full bg-gray-300 text-gray-600" disabled>定員に達しました</Button>
+            ) : (
+              <Button variant="primary" className="w-full shadow-lg text-xl py-4" onClick={() => requireAuth(() => navigate('apply', event.id))}>
+                このイベントに参加する
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+
+const ProfileSection = ({ user, isMyPage, isFollowing, onToggleFollow, onLogout, events, myApplications, onUpdateProfile }) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editData, setEditData] = useState({ name: '', bio: '', avatarUrl: '' });
+
+  useEffect(() => {
+    if (user) {
+      setEditData({ name: user.name, bio: user.bio, avatarUrl: user.avatarUrl });
+    }
+  }, [user]);
+
+  const handleSave = () => {
+    if (onUpdateProfile) {
+      onUpdateProfile(editData);
+    }
+    setIsEditing(false);
+  };
+
+  if (!user) return null;
+
+  // 参加予定（未来のイベントで、参加申込済みまたは自分が主催）
+  const upcomingEvents = events.filter(e => 
+    new Date(e.date) >= new Date() && (myApplications.includes(e.id) || e.organizerId === user.id)
+  );
+  // 過去のイベント（同様）
+  const pastEvents = events.filter(e => 
+    new Date(e.date) < new Date() && (myApplications.includes(e.id) || e.organizerId === user.id)
+  );
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 py-8">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8 mb-8 relative">
+        {isMyPage && !isEditing && (
+          <button onClick={onLogout} className="absolute top-6 right-6 text-gray-500 hover:text-red-500 flex items-center text-sm font-bold">
+            <LogOut className="w-4 h-4 mr-1" /> ログアウト
+          </button>
+        )}
+        
+        <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
+          <div className="shrink-0 flex flex-col items-center w-full md:w-auto">
+            <img src={isEditing ? editData.avatarUrl : (user.avatarUrl || 'https://via.placeholder.com/150')} alt={user.name} className="w-32 h-32 rounded-full object-cover border-4 border-gray-100" />
+            {isEditing && (
+              <div className="mt-4 w-full max-w-[200px]">
+                <label className="text-xs font-bold text-gray-500 block mb-1">プロフィール画像URL</label>
+                <input type="text" className="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#E67E22] outline-none bg-white" 
+                  value={editData.avatarUrl} onChange={e => setEditData({...editData, avatarUrl: e.target.value})} placeholder="https://..." />
+              </div>
+            )}
+          </div>
+          
+          <div className="flex-1 text-center md:text-left w-full">
+            {isEditing ? (
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-gray-500 block mb-1 text-left">ユーザー名 <span className="text-red-500">*</span></label>
+                  <input required type="text" className="w-full p-3 border border-gray-300 rounded-lg font-bold text-gray-800 focus:ring-2 focus:ring-[#E67E22] outline-none bg-white" 
+                    value={editData.name} onChange={e => setEditData({...editData, name: e.target.value})} />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-gray-500 block mb-1 text-left">自己紹介</label>
+                  <textarea rows="4" className="w-full p-3 border border-gray-300 rounded-lg text-gray-700 focus:ring-2 focus:ring-[#E67E22] outline-none bg-white" 
+                    value={editData.bio} onChange={e => setEditData({...editData, bio: e.target.value})} placeholder="趣味や好きなことなどを書いてみましょう。" />
+                </div>
+                <div className="flex flex-wrap gap-3 justify-center md:justify-start pt-2">
+                  <Button variant="primary" onClick={handleSave} className="py-2 px-6 text-sm" disabled={!editData.name.trim()}>保存する</Button>
+                  <Button variant="outline" onClick={() => setIsEditing(false)} className="py-2 px-6 text-sm">キャンセル</Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <h2 className="text-2xl font-bold text-gray-800 mb-2">{user.name}</h2>
+                <div className="flex justify-center md:justify-start gap-6 text-gray-600 mb-4 font-bold">
+                  <span>フォロー <span className="text-xl text-gray-800">{user.following?.length || 0}</span></span>
+                  <span>フォロワー <span className="text-xl text-gray-800">{user.followers?.length || 0}</span></span>
+                </div>
+                <p className="text-gray-700 whitespace-pre-wrap">{user.bio || 'よろしくお願いします。'}</p>
+                
+                {isMyPage && (
+                  <div className="mt-5">
+                    <button onClick={() => setIsEditing(true)} className="flex items-center mx-auto md:mx-0 text-[#4A5D4E] font-bold text-sm bg-emerald-50 px-4 py-2 rounded-full hover:bg-emerald-100 transition-colors">
+                      <Edit className="w-4 h-4 mr-1" /> プロフィールを編集
+                    </button>
+                  </div>
+                )}
+
+                {!isMyPage && (
+                  <div className="mt-6">
+                    <Button 
+                      onClick={onToggleFollow} 
+                      variant={isFollowing ? 'outline' : 'primary'} 
+                      className={`px-8 ${isFollowing ? 'border-gray-300 text-gray-600 hover:bg-gray-100 hover:text-gray-800' : ''}`}
+                    >
+                      <Heart className={`w-5 h-5 mr-2 ${isFollowing ? 'fill-gray-400 text-gray-400' : ''}`} /> 
+                      {isFollowing ? 'フォロー中' : 'フォローする'}
+                    </Button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <h3 className="text-xl font-bold text-gray-800 mb-4 border-b-2 border-gray-200 pb-2">参加予定のイベント</h3>
+      {upcomingEvents.length > 0 ? (
+        <div className="space-y-4 mb-8">
+          {upcomingEvents.map(event => (
+            <div key={event.id} className="bg-white p-4 rounded-xl border border-gray-100 flex items-center gap-4">
+              <div className="w-16 h-16 bg-emerald-50 rounded-lg flex flex-col items-center justify-center text-[#4A5D4E] shrink-0">
+                <span className="text-xs font-bold">{event.date.split('-')[1]}月</span>
+                <span className="text-xl font-bold leading-none">{event.date.split('-')[2]}</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-bold text-gray-800 truncate">{event.title}</p>
+                <p className="text-sm text-gray-500 truncate">{event.location} / {event.time}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-gray-500 mb-8">参加予定のイベントはありません。</p>
+      )}
+
+      <h3 className="text-xl font-bold text-gray-800 mb-4 border-b-2 border-gray-200 pb-2">参加したイベント履歴</h3>
+      {pastEvents.length > 0 ? (
+        <div className="space-y-4 opacity-75">
+          {pastEvents.map(event => (
+            <div key={event.id} className="bg-white p-4 rounded-xl border border-gray-100 flex items-center gap-4">
+              <img src={event.imageUrl} className="w-16 h-16 rounded-lg object-cover shrink-0" alt=""/>
+              <div className="flex-1 min-w-0">
+                <p className="font-bold text-gray-800 truncate">{event.title}</p>
+                <p className="text-sm text-gray-500">{event.date}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-gray-500">過去に参加したイベントはありません。</p>
+      )}
+    </div>
+  );
+};
+
+
+const EventApplication = ({ navigate, event, onApply }) => {
+  const [formData, setFormData] = useState({ message: '', agreed: false });
+
+  if (!event) return null;
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (formData.agreed) {
+      onApply(event.id);
+      navigate('chat', event.id);
+    }
+  };
+
+  return (
+    <div className="pb-16 max-w-2xl mx-auto px-4 mt-6">
+      <button onClick={() => navigate('detail', event.id)} className="flex items-center text-gray-500 font-bold hover:text-gray-800 py-2 mb-4">
+        <ChevronLeft className="w-6 h-6 mr-1" /> イベント詳細に戻る
+      </button>
+
+      <h2 className="text-2xl font-bold text-gray-800 mb-6 border-b-4 border-[#4A5D4E] pb-2 inline-block">
+        参加お申し込み
+      </h2>
+
+      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-8 flex items-center">
+        <img src={event.imageUrl} alt="" className="w-16 h-16 rounded-lg object-cover mr-4" />
+        <div>
+          <p className="text-sm text-[#4A5D4E] font-bold">{event.date}</p>
+          <p className="font-bold text-gray-800 line-clamp-1">{event.title}</p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="bg-white p-6 md:p-8 rounded-xl shadow-sm border border-gray-100 space-y-8">
+        <div>
+          <label className="block text-lg font-bold text-gray-800 mb-2">主催者へのメッセージ（任意）</label>
+          <p className="text-gray-500 text-sm mb-2">参加のきっかけや、ご質問などがあればご記入ください。</p>
+          <textarea rows="4" className="w-full p-4 border border-gray-300 rounded-lg text-lg focus:ring-2 focus:ring-[#E67E22] outline-none"
+            placeholder="例：初めての参加で少し緊張していますが、よろしくお願いします。"
+            value={formData.message} onChange={(e) => setFormData({...formData, message: e.target.value})} />
+        </div>
+
+        <div className="bg-gray-50 p-6 rounded-xl border border-gray-200">
+           <h4 className="font-bold text-gray-800 mb-3">ご参加の前にご確認ください</h4>
+           <ul className="list-disc list-inside text-gray-600 space-y-2 mb-6">
+              <li>体調不良の場合は無理をせず、キャンセルのご連絡をお願いします。</li>
+              <li>営業目的や宗教等の勧誘活動は固くお断りいたします。</li>
+              <li>他の参加者が不快に感じる言動はお控えください。</li>
+           </ul>
+           <label className="flex items-center cursor-pointer p-2 hover:bg-gray-100 rounded-lg transition-colors">
+            <input type="checkbox" required className="w-6 h-6 text-[#E67E22] rounded border-gray-300 focus:ring-[#E67E22]"
+              checked={formData.agreed} onChange={(e) => setFormData({...formData, agreed: e.target.checked})} />
+            <span className="ml-3 text-lg font-bold text-gray-800 select-none">注意事項に同意して申し込む</span>
+          </label>
+        </div>
+
+        <div className="pt-4">
+          <Button type="submit" variant="primary" className="w-full py-4 text-xl shadow-md" disabled={!formData.agreed}>
+            申し込む（参加者限定チャットへ）
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+
+const EventChat = ({ navigate, event }) => {
+  const [messages, setMessages] = useState(MOCK_MESSAGES);
+  const [inputText, setInputText] = useState('');
+  const messagesEndRef = useRef(null);
+
+  useEffect(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), [messages]);
+
+  if (!event) return null;
+
+  const handleSend = (e) => {
+    e.preventDefault();
+    if (!inputText.trim()) return;
+    const now = new Date();
+    const timeStr = `${now.getMonth()+1}/${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
+    setMessages([...messages, { id: Date.now(), sender: 'me', name: '自分', text: inputText, time: timeStr }]);
+    setInputText('');
+  };
+
+  return (
+    <div className="flex flex-col h-[calc(100vh-64px)] max-w-3xl mx-auto bg-gray-50">
+      <div className="bg-white px-4 py-3 border-b border-gray-200 flex items-center shadow-sm z-10 shrink-0">
+         <button onClick={() => navigate('detail', event.id)} className="p-2 -ml-2 text-gray-500 hover:text-gray-800"><ChevronLeft className="w-6 h-6" /></button>
+         <div className="ml-2 flex-1 min-w-0">
+           <div className="flex items-center text-xs font-bold text-[#E67E22] mb-1"><span className="bg-[#E67E22] text-white px-2 py-0.5 rounded mr-2">参加者限定</span></div>
+           <h2 className="text-lg font-bold text-gray-800 truncate">{event.title}</h2>
+         </div>
+      </div>
+      <div className="bg-emerald-50 border-b border-emerald-100 p-3 shrink-0 flex items-start text-sm">
+         <Info className="w-5 h-5 text-[#4A5D4E] mr-2 shrink-0 mt-0.5" />
+         <p className="text-gray-700">主催者からのお知らせ: 当日は<span className="font-bold">「{event.meetingPlace}」</span>に直接お集まりください。</p>
+      </div>
+      <div className="flex-1 overflow-y-auto p-4 space-y-6">
+        <div className="text-center text-sm text-gray-400 my-4">チャットが開始されました</div>
+        {messages.map((msg) => {
+          const isMe = msg.sender === 'me';
+          const isOrg = msg.sender === 'organizer';
+          return (
+            <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+              <div className="flex items-baseline mb-1">
+                <span className="text-sm font-bold text-gray-600 mr-2">{msg.name}</span>
+                <span className="text-xs text-gray-400">{msg.time}</span>
+              </div>
+              <div className={`max-w-[80%] p-4 rounded-2xl text-lg ${isMe ? 'bg-[#E67E22] text-white rounded-tr-none' : isOrg ? 'bg-[#4A5D4E] text-white rounded-tl-none' : 'bg-white border border-gray-200 text-gray-800 rounded-tl-none shadow-sm'}`}>
+                {msg.text}
+              </div>
+            </div>
+          );
+        })}
+        <div ref={messagesEndRef} />
+      </div>
+      <div className="bg-white border-t border-gray-200 p-4 shrink-0 pb-safe">
+        <form onSubmit={handleSend} className="flex items-end gap-2">
+          <textarea className="flex-1 max-h-32 min-h-[52px] p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#E67E22] outline-none resize-none text-lg"
+            placeholder="メッセージを入力..." rows="1" value={inputText} onChange={(e) => setInputText(e.target.value)}
+            onKeyDown={(e) => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(e); } }} />
+          <button type="submit" disabled={!inputText.trim()} className="w-12 h-12 flex-shrink-0 bg-[#4A5D4E] text-white rounded-full flex items-center justify-center disabled:opacity-50">
+            <Send className="w-5 h-5 ml-1" />
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+
+const EventCreate = ({ navigate, onAddEvent, currentUser }) => {
+  const [formData, setFormData] = useState({
+    title: '', categoryId: 'walking', area: '東京', date: '', time: '', 
+    location: '', meetingPlace: '', fee: '', capacity: 6,
+    description: '', schedule: '', belongings: '', notes: '', tags: [], customImageUrl: ''
+  });
+
+  const toggleTag = (tag) => {
+    setFormData(prev => ({ ...prev, tags: prev.tags.includes(tag) ? prev.tags.filter(t => t !== tag) : [...prev.tags, tag] }));
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    // 画像URLの決定（空欄ならカテゴリごとのデフォルト画像）
+    const finalImageUrl = formData.customImageUrl.trim() || CATEGORY_DEFAULT_IMAGES[formData.categoryId];
+
+    const newEvent = {
+      ...formData,
+      id: `e_${Date.now()}`,
+      participants: 1,
+      organizerId: currentUser.id,
+      imageUrl: finalImageUrl
+    };
+    onAddEvent(newEvent);
+    navigate('detail', newEvent.id);
+  };
+
+  const inputClass = "w-full p-4 border border-gray-300 rounded-lg text-lg focus:ring-2 focus:ring-[#4A5D4E] outline-none bg-white";
+  const labelClass = "block text-lg font-bold text-[#2C3E50] mb-2 mt-6";
+
+  return (
+    <div className="pb-24 max-w-2xl mx-auto px-4 mt-6">
+      <button onClick={() => navigate('top')} className="flex items-center text-gray-500 font-bold hover:text-gray-800 py-2 mb-4">
+        <ChevronLeft className="w-6 h-6 mr-1" /> トップへ戻る
+      </button>
+
+      <h2 className="text-2xl font-bold text-gray-800 mb-2 border-b-4 border-[#E67E22] pb-2 inline-block">
+        新規イベントを作成する
+      </h2>
+      <p className="text-gray-600 mb-8">趣味の合う仲間を募集しましょう。</p>
+
+      <form onSubmit={handleSubmit} className="bg-white p-6 md:p-8 rounded-xl shadow-sm border border-gray-100">
+        <h3 className="text-xl font-bold text-[#4A5D4E] bg-emerald-50 p-3 rounded-lg mb-4">1. イベントの基本情報</h3>
+        
+        <label className={labelClass}>イベントタイトル <span className="text-red-500 text-sm ml-2">必須</span></label>
+        <input required type="text" className={inputClass} placeholder="例：秋の鎌倉・お寺巡りと精進料理ランチ" 
+          value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} />
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className={labelClass}>カテゴリ</label>
+            <select className={inputClass} value={formData.categoryId} onChange={e => setFormData({...formData, categoryId: e.target.value})}>
+              {CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className={labelClass}>エリア（都道府県）</label>
+            <select className={inputClass} value={formData.area} onChange={e => setFormData({...formData, area: e.target.value})}>
+              {AREAS.map(a => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className={labelClass}>開催日 <span className="text-red-500 text-sm ml-2">必須</span></label>
+            <input required type="date" className={inputClass} value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} />
+          </div>
+          <div>
+            <label className={labelClass}>時間</label>
+            <input type="text" className={inputClass} placeholder="例：10:00 - 14:00" value={formData.time} onChange={e => setFormData({...formData, time: e.target.value})} />
+          </div>
+        </div>
+
+        <label className={labelClass}>詳細な場所（市区町村など）</label>
+        <input type="text" className={inputClass} placeholder="例：神奈川県 鎌倉市" value={formData.location} onChange={e => setFormData({...formData, location: e.target.value})} />
+
+        <label className={labelClass}>イベントのメイン画像（任意）</label>
+        <p className="text-gray-500 text-sm mb-2 flex items-center">
+          <ImageIcon className="w-4 h-4 mr-1"/> 設定しない場合は、カテゴリに合った画像が自動で割り当てられます。
+        </p>
+        <input type="url" className={inputClass} placeholder="画像のURLがあれば入力（https://...）" 
+          value={formData.customImageUrl} onChange={e => setFormData({...formData, customImageUrl: e.target.value})} />
+
+        <h3 className="text-xl font-bold text-[#4A5D4E] bg-emerald-50 p-3 rounded-lg mt-10 mb-4">2. 募集とアピールポイント</h3>
+
+        <label className={labelClass}>アピールタグ（複数選択可）</label>
+        <div className="flex flex-wrap gap-2">
+          {AVAILABLE_TAGS.map(tag => (
+            <button key={tag} type="button" onClick={() => toggleTag(tag)}
+              className={`px-4 py-2 rounded-full border text-sm font-bold transition-colors ${formData.tags.includes(tag) ? 'bg-[#E67E22] border-[#E67E22] text-white' : 'bg-white border-gray-300 text-gray-600 hover:bg-orange-50'}`}>
+              {formData.tags.includes(tag) && <CheckCircle className="w-4 h-4 inline mr-1 -ml-1" />} {tag}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className={labelClass}>募集人数（定員）</label>
+            <div className="flex items-center">
+              <input type="number" min="2" max="20" className={`${inputClass} w-24 mr-2 text-center`} value={formData.capacity} onChange={e => setFormData({...formData, capacity: Number(e.target.value)})} />
+              <span className="text-lg">名</span>
+            </div>
+          </div>
+          <div>
+            <label className={labelClass}>参加費の目安</label>
+            <input type="text" className={inputClass} placeholder="例：各自実費" value={formData.fee} onChange={e => setFormData({...formData, fee: e.target.value})} />
+          </div>
+        </div>
+
+        <label className={labelClass}>集合場所</label>
+        <input type="text" className={inputClass} placeholder="例：JR鎌倉駅 東口改札前" value={formData.meetingPlace} onChange={e => setFormData({...formData, meetingPlace: e.target.value})} />
+
+        <h3 className="text-xl font-bold text-[#4A5D4E] bg-emerald-50 p-3 rounded-lg mt-10 mb-4">3. イベントの詳細内容</h3>
+
+        <label className={labelClass}>イベントの説明・見どころ</label>
+        <textarea rows="4" className={inputClass} value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} />
+
+        <label className={labelClass}>当日のスケジュール</label>
+        <textarea rows="4" className={inputClass} value={formData.schedule} onChange={e => setFormData({...formData, schedule: e.target.value})} />
+
+        <label className={labelClass}>持ち物</label>
+        <input type="text" className={inputClass} value={formData.belongings} onChange={e => setFormData({...formData, belongings: e.target.value})} />
+
+        <label className={labelClass}>注意事項（雨天時など）</label>
+        <input type="text" className={inputClass} value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})} />
+
+        <div className="pt-10">
+          <Button type="submit" variant="primary" className="w-full py-4 text-xl shadow-md">イベントを公開する</Button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+// --- メインアプリレイアウト ---
+
+const App = () => {
+  const [currentPage, setCurrentPage] = useState('top');
+  const [currentEventId, setCurrentEventId] = useState(null);
+  const [targetUserId, setTargetUserId] = useState(null);
+  
+  // データステート
+  const [currentUser, setCurrentUser] = useState(null); // null = 未ログイン
+  const [users, setUsers] = useState(MOCK_USERS);
+  const [events, setEvents] = useState(INITIAL_EVENTS);
+  const [myApplications, setMyApplications] = useState([]);
+  const [surveys, setSurveys] = useState([]); // アンケート結果格納用（モック）
+
+  const navigate = (page, id = null) => {
+    setCurrentPage(page);
+    if(page === 'detail' || page === 'apply' || page === 'chat') setCurrentEventId(id);
+    if(page === 'profile') setTargetUserId(id);
+    window.scrollTo(0, 0);
+  };
+
+  // 認証ガード：未ログインならAuthPageへ飛ばすラッパー関数
+  const requireAuth = (action) => {
+    if (currentUser) {
+      action();
+    } else {
+      navigate('auth');
+    }
+  };
+
+  const handleLogin = (email, password) => {
+    // モックログイン処理
+    const user = users.find(u => u.email === email && u.password === password);
+    if (user) {
+      setCurrentUser(user);
+      navigate('top');
+    } else {
+      alert('メールアドレスまたはパスワードが違います。'); // 簡易エラー
+    }
+  };
+
+  const handleRegister = (data) => {
+    const newUser = {
+      id: `u_${Date.now()}`,
+      name: data.name,
+      email: data.email,
+      password: data.password,
+      bio: 'よろしくお願いします！',
+      avatarUrl: 'https://via.placeholder.com/150',
+      following: [],
+      followers: []
+    };
+    setUsers([...users, newUser]);
+    setCurrentUser(newUser);
+    // アンケート集計用データに保存
+    if(data.survey) setSurveys([...surveys, { userId: newUser.id, answer: data.survey, date: new Date().toISOString() }]);
+    navigate('top');
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    navigate('top');
+  };
+
+  const handleApply = (eventId) => {
+    setMyApplications(prev => [...prev, eventId]);
+    setEvents(events.map(ev => ev.id === eventId ? { ...ev, participants: ev.participants + 1 } : ev));
+  };
+
+  const handleAddEvent = (newEvent) => {
+    setEvents([newEvent, ...events]);
+    setMyApplications(prev => [...prev, newEvent.id]);
+  };
+
+  const handleToggleFollow = (targetId) => {
+    if(!currentUser) return;
+    
+    // currentUserのfollowingを更新
+    const isFollowing = currentUser.following.includes(targetId);
+    let updatedFollowing;
+    if (isFollowing) {
+      updatedFollowing = currentUser.following.filter(id => id !== targetId);
+    } else {
+      updatedFollowing = [...currentUser.following, targetId];
+    }
+
+    const updatedCurrentUser = { ...currentUser, following: updatedFollowing };
+    setCurrentUser(updatedCurrentUser);
+
+    // users全体の配列も更新（相手のfollowersも増減させる）
+    setUsers(users.map(u => {
+      if (u.id === currentUser.id) return updatedCurrentUser;
+      if (u.id === targetId) {
+        return {
+          ...u,
+          followers: isFollowing ? u.followers.filter(id => id !== currentUser.id) : [...u.followers, currentUser.id]
+        };
+      }
+      return u;
+    }));
+  };
+
+  const handleUpdateProfile = (updatedData) => {
+    const updatedUser = { ...currentUser, ...updatedData };
+    setCurrentUser(updatedUser);
+    setUsers(users.map(u => u.id === currentUser.id ? updatedUser : u));
+  };
+
+  const Header = () => (
+    <header className="bg-white shadow-sm sticky top-0 z-50 border-b border-gray-100">
+      <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+        <div className="flex items-center cursor-pointer" onClick={() => navigate('top')}>
+          <div className="w-8 h-8 bg-[#4A5D4E] rounded flex items-center justify-center mr-2">
+            <Users className="text-white w-5 h-5" />
+          </div>
+          <span className="text-xl font-bold text-[#2C3E50] tracking-wider">趣味友</span>
+        </div>
+        <nav className="hidden md:flex space-x-6 items-center">
+          <button onClick={() => navigate('top')} className="text-gray-600 hover:text-[#4A5D4E] font-bold">イベントを探す</button>
+          <button onClick={() => requireAuth(() => navigate('create'))} className="text-gray-600 hover:text-[#4A5D4E] font-bold">イベントを作る</button>
+          {currentUser ? (
+            <button onClick={() => navigate('mypage')} className="flex items-center text-[#E67E22] font-bold bg-orange-50 px-4 py-2 rounded-full hover:bg-orange-100 transition-colors">
+              <User className="w-4 h-4 mr-2" /> マイページ
+            </button>
+          ) : (
+            <button onClick={() => navigate('auth')} className="text-[#E67E22] font-bold border border-[#E67E22] px-4 py-2 rounded-full hover:bg-orange-50">
+              ログイン / 登録
+            </button>
+          )}
+        </nav>
+        <div className="md:hidden flex items-center">
+          {currentUser ? (
+            <button onClick={() => navigate('mypage')} className="flex items-center text-[#E67E22] font-bold bg-orange-50 px-3 py-1.5 rounded-full hover:bg-orange-100 transition-colors text-sm">
+              <User className="w-4 h-4 mr-1" /> マイページ
+            </button>
+          ) : (
+            <button onClick={() => navigate('auth')} className="text-[#E67E22] font-bold border border-[#E67E22] px-3 py-1.5 rounded-full hover:bg-orange-50 text-sm">
+              ログイン / 登録
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+
+  const renderPage = () => {
+    const targetEvent = events.find(e => e.id === currentEventId);
+    const isApplied = myApplications.includes(currentEventId);
+
+    switch (currentPage) {
+      case 'top':
+        return <TopPage navigate={navigate} events={events} currentUser={currentUser} users={users} />;
+      case 'detail':
+        return <EventDetail navigate={navigate} event={targetEvent} isApplied={isApplied} users={users} requireAuth={requireAuth} />;
+      case 'apply':
+        return <EventApplication navigate={navigate} event={targetEvent} onApply={handleApply} />;
+      case 'chat':
+        return <EventChat navigate={navigate} event={targetEvent} />;
+      case 'create':
+        return <EventCreate navigate={navigate} onAddEvent={handleAddEvent} currentUser={currentUser} />;
+      case 'auth':
+        return <AuthPage onLogin={handleLogin} onRegister={handleRegister} navigate={navigate} />;
+      case 'mypage':
+        return <ProfileSection user={currentUser} isMyPage={true} onLogout={handleLogout} events={events} myApplications={myApplications} onUpdateProfile={handleUpdateProfile} />;
+      case 'profile':
+        const targetProfile = users.find(u => u.id === targetUserId);
+        const isFollowing = currentUser?.following.includes(targetUserId);
+        return <ProfileSection user={targetProfile} isMyPage={false} isFollowing={isFollowing} onToggleFollow={() => handleToggleFollow(targetUserId)} events={events} myApplications={myApplications} />;
+      default:
+        return <TopPage navigate={navigate} events={events} currentUser={currentUser} users={users} />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FCFBF9] font-sans flex flex-col text-gray-800">
+      {currentPage !== 'chat' && <Header />}
+      <main className="flex-1">{renderPage()}</main>
+      {currentPage !== 'chat' && (
+        <footer className="bg-[#2C3E50] text-gray-300 py-8 mt-auto">
+          <div className="max-w-6xl mx-auto px-4 text-center">
+            <p className="mb-4 font-bold text-white text-lg">大人の趣味コミュニティ 趣味友</p>
+            <p className="text-xs text-gray-500">&copy; 2026 Shumitomo. All rights reserved.</p>
+          </div>
+        </footer>
+      )}
+    </div>
+  );
+};
+
+export default App;
